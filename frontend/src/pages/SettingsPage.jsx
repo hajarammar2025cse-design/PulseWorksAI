@@ -1,3 +1,5 @@
+import { apiurl } from '../services/api.js';
+
 function readUser() {
   try { return JSON.parse(localStorage.getItem('pulseworks_user') || '{}'); }
   catch { return {}; }
@@ -5,7 +7,7 @@ function readUser() {
 
 function SettingsPage() {
   const user = readUser();
-  const apiUrl = import.meta.env.VITE_API_URL || '/api (same-origin proxy)';
+  const apiUrl = apiurl === '/api' ? '/api (same-origin proxy)' : apiurl;
 
   return (
     <section className="page-content">

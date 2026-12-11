@@ -1,4 +1,4 @@
-import api from './api.js';
+import api, { apiurl } from './api.js';
 
 export const getTasks = () => api.get('/tasks')
   .then((response) => response)
@@ -32,6 +32,5 @@ export const deleteTaskAttachment = (taskId, attachmentId) =>
   api.delete(`/tasks/${taskId}/attachments/${attachmentId}`);
 
 export const getTaskAttachmentUrl = (taskId, attachmentId) => {
-  const baseUrl = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
-  return `${baseUrl}/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
+  return `${apiurl}/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
 };
