@@ -1,0 +1,63 @@
+{
+  "info": {
+    "name": "PulseWorks AI – Day 11 Security and API Tests",
+    "description": "Authentication, protected task CRUD, upload, AI, and authorization checks. Login uses the HttpOnly pulseworks_token cookie automatically in Postman. Set token to a valid/invalid/expired JWT to exercise legacy bearer auth cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "invalidToken", "value": "invalid.jwt.token" },
+    { "key": "expiredToken", "value": "paste-an-expired-JWT-here" },
+    { "key": "taskId", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "postmanEmail", "value": "" }
+  ],
+  "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["if (!pm.collectionVariables.get('postmanEmail')) { pm.collectionVariables.set('postmanEmail', 'postman-member-' + pm.variables.replaceIn('{{$randomUUID}}') + '@example.com'); }"] } }],
+  "item": [
+    {
+      "name": "Health",
+      "item": [{
+        "name": "API health",
+        "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+        "event": [{ "listen": "test", "script": { "exec": ["pm.test('returns 200', () => pm.response.to.have.status(200));", "pm.test('Helmet security header is present', () => pm.response.to.have.header('x-content-type-options', 'nosniff'));"], "type": "text/javascript" } }]
+      }]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        { "name": "Register account (new email required)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Member\",\n  \"email\": \"{{postmanEmail}}\",\n  \"password\": \"postman-password-123\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('valid registration returns 201', () => pm.response.to.have.status(201));"], "type": "text/javascript" } }] },
+        { "name": "Login (stores HttpOnly cookie)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{postmanEmail}}\",\n  \"password\": \"postman-password-123\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/login" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('valid login returns 200', () => pm.response.to.have.status(200));", "pm.test('JWT is not exposed in response body', () => pm.expect(pm.response.json().token).to.be.undefined);"], "type": "text/javascript" } }] },
+        { "name": "Logout", "request": { "method": "POST", "header": [{ "key": "Origin", "value": "http://localhost:5173" }], "url": "{{baseUrl}}/api/auth/logout" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('logout returns 200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Authentication negative cases",
+      "item": [
+        { "name": "Tasks – missing token (401)", "request": { "method": "GET", "url": "{{baseUrl}}/api/tasks" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('missing token returns 401', () => pm.response.to.have.status(401));"], "type": "text/javascript" } }] },
+        { "name": "Tasks – invalid token (401)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{invalidToken}}" }], "url": "{{baseUrl}}/api/tasks" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('invalid token returns 401', () => pm.response.to.have.status(401));"], "type": "text/javascript" } }] },
+        { "name": "Tasks – expired token (401)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{expiredToken}}" }], "url": "{{baseUrl}}/api/tasks" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('expired token returns 401', () => pm.response.to.have.status(401));"], "type": "text/javascript" } }] },
+        { "name": "Users – member forbidden (403)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/users" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('non-admin receives 403', () => pm.response.to.have.status(403));"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Tasks CRUD",
+      "item": [
+        { "name": "Create task (valid)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman task\",\n  \"description\": \"Created by the Day 11 API collection\",\n  \"status\": \"To do\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/tasks" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('task created', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('taskId', pm.response.json()._id);"], "type": "text/javascript" } }] },
+        { "name": "Create task (invalid input, 400)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"\",\n  \"description\": 123\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/tasks" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('invalid task returns 400', () => pm.response.to.have.status(400));"], "type": "text/javascript" } }] },
+        { "name": "List tasks", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/tasks" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('task list returns 200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }] },
+        { "name": "Get task", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/tasks/{{taskId}}" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('task fetch returns 200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }] },
+        { "name": "Update task", "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman task updated\",\n  \"status\": \"Doing\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/tasks/{{taskId}}" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('task update returns 200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }] },
+        { "name": "Delete task", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/tasks/{{taskId}}" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('task delete returns 200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Attachments and AI",
+      "item": [
+        { "name": "Upload task attachment (select file)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "formdata", "formdata": [{ "key": "attachment", "type": "file", "src": "" }] }, "url": "{{baseUrl}}/api/tasks/{{taskId}}/attachments" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('upload succeeds with Cloudinary configured', () => pm.response.to.have.status(201));"], "type": "text/javascript" } }] },
+        { "name": "AI summarize task", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Prepare a release plan\",\n  \"description\": \"Collect release requirements and assign owners.\",\n  \"status\": \"Doing\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/ai/summarize" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('AI returns success when Gemini is configured or a documented fallback status otherwise', () => pm.expect([200, 403, 429, 502, 503]).to.include(pm.response.code));"], "type": "text/javascript" } }] },
+        { "name": "AI summarize (invalid input, 400)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"x\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/ai/summarize" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('invalid AI input returns 400', () => pm.response.to.have.status(400));"], "type": "text/javascript" } }] }
+      ]
+    }
+  ]
+}
